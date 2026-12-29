@@ -1,15 +1,16 @@
-from fastapi import FastAPI
+
+from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
+
 from chatbot import get_response
 from database import save_message, get_messages
 
 
-# Create FastAPI application
-app = FastAPI()
+app = FastAPI(title="AI Chatbot API")
 
 
-# Configure CORS
+# CORS configuration
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["http://localhost:3000"],
@@ -19,18 +20,17 @@ app.add_middleware(
 )
 
 
-# Request body model
+# Request model
 class ChatRequest(BaseModel):
     message: str
 
 
-# Load previous conversation history
+# Load conversation history
 conversation_history = []
 
 messages = get_messages()
 
 for message in messages:
-
     id, role, content, created_at = message
 
     conversation_history.append({
@@ -39,25 +39,41 @@ for message in messages:
     })
 
 
+# Home route
+@app.get("/")
+def home():
+    return {"message": "AI Chatbot API is running!"}
+
+
 # Chat route
-@app.post("/")
+@app.post("/chat")
 def chat(request: ChatRequest):
 
-    message = request.message
+    message = request.message.strip()
 
-    # Save user message
-    save_message("user", message)
+    if not message:
+        raise HTTPException(
+            status_code=400,
+            detail="Message cannot be empty."
+        )
 
-    # Get Gemini response
-    response = get_response(
-        message,
-        conversation_history
-    )
+    try:
+        save_message("user", message)
 
-    # Save Gemini response
-    save_message("model", response)
+        response = get_response(
+            message,
+            conversation_history
+        )
 
-    return {
-        "user_message": message,
-        "bot_response": response
-    }
+        save_message("model", response)
+
+        return {
+            "user_message": message,
+            "bot_response": response
+        }
+
+    except Exception as error:
+        raise HTTPException(
+            status_code=500,
+            detail="Something went wrong while generating the response."
+        )
