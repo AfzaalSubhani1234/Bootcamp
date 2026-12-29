@@ -6,19 +6,27 @@ name = input("Enter your name: ")
 
 print(f"Hello {name}! Welcome.")
 
-# Display previously saved messages
+# Get previous messages from Supabase
 print("\nPrevious conversation history:")
 
 messages = get_messages()
 
+conversation_history = []
+
 for message in messages:
+
     id, role, content, created_at = message
 
     print(f"{role}: {content}")
 
+    # Load previous messages into Gemini history
+    conversation_history.append({
+        "role": role,
+        "parts": [{"text": content}]
+    })
 
-conversation_history = []
 
+# Start chatbot
 while True:
 
     message = input("\nYou: ")
@@ -27,7 +35,7 @@ while True:
         print("Bot: Goodbye!")
         break
 
-    # Save user message
+    # Save user message in Supabase
     save_message("user", message)
 
     # Get Gemini response
@@ -35,5 +43,5 @@ while True:
 
     print("Bot:", response)
 
-    # Save Gemini response
+    # Save Gemini response in Supabase
     save_message("model", response)
